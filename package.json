@@ -5,11 +5,16 @@
   "author": "Lim Chee Aun",
   "license": "MIT",
   "scripts": {
-    "start": "parcel serve index.html bus-arrival/index.html bus-first-last/index.html visualization/index.html -p 8888",
-    "build": "parcel build index.html bus-arrival/index.html bus-first-last/index.html visualization/index.html --no-cache --no-scope-hoist",
+    "prestart": "node lanes/vendor/maplibre-gl-lanes/build.mjs",
+    "start": "parcel serve index.html bus-arrival/index.html bus-first-last/index.html visualization/index.html lanes/index.html -p 8888",
+    "prebuild": "node lanes/vendor/maplibre-gl-lanes/build.mjs",
+    "build": "parcel build index.html bus-arrival/index.html bus-first-last/index.html visualization/index.html lanes/index.html --no-cache --no-scope-hoist",
     "postbuild": "cpy {favicon.ico,ads.txt} dist && cpy well-known/* dist/.well-known && node tasks/generateHeaders",
     "prod": "npx serve dist/",
     "test:e2e": "playwright test",
+    "pretest": "node lanes/vendor/maplibre-gl-lanes/build.mjs",
+    "lanes-data": "node lanes/build-data.mjs",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/lanes-geometry.test.mjs tests/lanes-precompute.test.mjs",
     "pmtiles-1": "pmtiles extract https://build.protomaps.com/20250629.pmtiles singapore.pmtiles --bbox=103.56,1.15,104.13,1.48",
     "pmtiles-2": "pmtiles extract https://overturemaps-tiles-us-west-2-beta.s3.amazonaws.com/2025-06-25/buildings.pmtiles tiles/singapore-buildings.pmtiles --bbox=103.56,1.15,104.13,1.48"
   },
@@ -56,6 +61,7 @@
     "@turf/simplify": "~7.2.0",
     "babel-plugin-transform-remove-console": "~6.9.4",
     "cpy-cli": "5.0.0",
+    "esbuild": "~0.25.5",
     "netlify-plugin-ttl-cache": "~1.0.2",
     "parcel": "~2.15.4",
     "process": "~0.11.10"

@@ -21,6 +21,7 @@ Explore bus stops and routes on the map for all bus services in Singapore, with 
 - View all routes **passing through** a stop.
 - Bus **arrival times** for every stop.
 - **First/last timings** for all services.
+- **Bus lanes** view that draws bus services as parallel lanes.
 
 ## 🕰 Previously
 
@@ -35,6 +36,14 @@ A separate mini-site showing **ALL** stops and routes on a map. All of them.
 Check it out: [Visualization mini-site](https://busrouter.sg/visualization/) (⚠️ Uses a lot of bandwidth).
 
 ![](screenshots/visualization/screenshot-1.jpg)
+
+## Bus lanes mini-site
+
+A separate mini-site that draws bus services as parallel lanes on the map.
+
+Check it out: [Bus lanes mini-site](https://busrouter.sg/lanes/).
+
+Open a bus stop to see the lanes of every service that passes it. Open **Services** to pick bus services and compare their lanes.
 
 ## Technicalities
 
@@ -69,6 +78,18 @@ The scripts to generate the data, in order:
 2. `node visualization/build-stops.mjs`
    - Reads `data.busrouter.sg/v1/data/stops.min.geojson` and _buffered_ into triangle polygons which will be 3D-extruded.
    - Generates `visualization/data/stops.3d.json`.
+
+### Lanes
+
+The scripts for the lanes mini-site:
+
+- `npm run lanes-data` - fetch live stops, services and routes, then build and order both line graphs. Writes `lanes/data/lanes.json`, `lanes/data/untrimmed.bin.json` (Stops view) and `lanes/data/trimmed.bin.json` (Services view). This takes a few minutes.
+- `npm test` - run the lane geometry and data packing tests.
+- `node lanes/vendor/maplibre-gl-lanes/build.mjs` - rebuild the vendored `maplibre-gl-lanes` library. `npm start` and `npm run build` run this first.
+
+The page loads `lanes.json` and only the graph it needs. It filters the precomputed graph to the visible services in the browser, so there is no route preprocessing or lane ordering at runtime.
+
+The graph files contain binary data but use the `.bin.json` extension. Netlify compresses JSON assets with Brotli or gzip. It can serve `.bin` files as `application/octet-stream` without compression. The page reads the graph files with `arrayBuffer()`, so the extension does not change the format.
 
 ## 📜 License
 

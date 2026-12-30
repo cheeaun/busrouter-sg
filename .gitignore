@@ -14,3 +14,8 @@ data/3/route-lines
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Vendored maplibre-gl-lanes build output. Parcel does not watch ignored paths,
+# so the bundle has to stay visible to git; the map and readme are local only.
+lanes/vendor/maplibre-gl-lanes/lib/*
+!lanes/vendor/maplibre-gl-lanes/lib/maplibre-gl-lanes.js

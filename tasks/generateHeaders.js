@@ -32,6 +32,10 @@ const headers = [
     path: '/visualization/',
     files: [/^visualization\..+js$/],
   },
+  {
+    path: '/lanes/',
+    files: [/^lanes\..+js$/],
+  },
 ];
 
 let content = '';

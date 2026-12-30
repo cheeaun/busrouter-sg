@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,maximum-scale=1,initial-scale=1"
+    />
+    <title>Singapore Bus Lanes</title>
+    <style>
+      @import 'npm:maplibre-gl/dist/maplibre-gl.css';
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+          'Helvetica Neue', sans-serif;
+        color: #1b2733;
+        background: #eef2f5;
+      }
+      #map {
+        position: fixed;
+        inset: 0;
+      }
+      #panel {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        width: 316px;
+        max-height: calc(100% - 24px);
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 2px 16px rgba(16, 36, 51, 0.18);
+        overflow: hidden;
+        font-size: 12px;
+      }
+      #panel-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 10px;
+        overflow: hidden;
+      }
+      #panel-header h1 {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #count {
+        flex: none;
+        margin: 0 0 0 2px;
+        color: #6b7c8c;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      #panel-header button:not(#collapse) {
+        flex: none;
+        padding: 3px 7px;
+        border: 1px solid #d7dfe6;
+        border-radius: 6px;
+        background: #f8fafb;
+        color: #1b2733;
+        font: inherit;
+        font-size: 11px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      #panel-header button:not(#collapse):hover {
+        background: #eef2f5;
+        border-color: #c3ced8;
+      }
+      #show-all {
+        margin-left: auto;
+      }
+      #collapse {
+        flex: none;
+        margin-left: -4px;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: #5b6b7a;
+        font-size: 13px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      #collapse:hover {
+        background: #eef2f5;
+        color: #1b2733;
+      }
+      #panel.collapsed #panel-body {
+        display: none;
+      }
+      #panel.collapsed #collapse {
+        transform: rotate(-90deg);
+      }
+      #panel-body {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      #tabs {
+        flex: none;
+        display: flex;
+        gap: 4px;
+        padding: 0 10px 8px;
+      }
+      #tabs button {
+        flex: 1;
+        padding: 4px 8px;
+        border: 1px solid #d7dfe6;
+        border-radius: 6px;
+        background: #f8fafb;
+        color: #5b6b7a;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      #tabs button:hover {
+        background: #eef2f5;
+        border-color: #c3ced8;
+      }
+      #tabs button[aria-selected='true'] {
+        border-color: #9dbdd1;
+        background: #e3eef6;
+        color: #14405c;
+        font-weight: 600;
+      }
+      #panel.mode-stops #show-all,
+      #panel.mode-stops #hide-all {
+        display: none;
+      }
+      #panel-footer {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-top: 1px solid #e6ecf1;
+        color: #6b7c8c;
+        font-size: 11px;
+      }
+      #panel-footer label {
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      #blend {
+        margin-left: auto;
+        padding: 3px 6px;
+        border: 1px solid #d7dfe6;
+        border-radius: 6px;
+        background: #f8fafb;
+        color: #1b2733;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      #blend:hover {
+        border-color: #c3ced8;
+        background: #eef2f5;
+      }
+      #services,
+      #stops {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+        padding: 0 0 6px;
+        list-style: none;
+        overflow-y: auto;
+      }
+      #stops li button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 3px 12px;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      #stops li button:hover {
+        background: #f2f6f9;
+      }
+      #stops li.selected button {
+        background: #dceaf4;
+        box-shadow: inset 2px 0 0 #2b6c8f;
+      }
+      #stops .stop-name {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #stops .stop-code {
+        flex: none;
+        color: #8b9aa8;
+        font-variant-numeric: tabular-nums;
+      }
+      #stops .stop-services {
+        flex: none;
+        min-width: 20px;
+        color: #2b6c8f;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      #services label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 3px 12px;
+        cursor: pointer;
+      }
+      #services label:hover {
+        background: #f2f6f9;
+      }
+      #services input {
+        flex: none;
+        margin: 0;
+        accent-color: #2b6c8f;
+      }
+      .swatch {
+        flex: none;
+        width: 12px;
+        height: 4px;
+        border-radius: 2px;
+      }
+      .number {
+        flex: none;
+        min-width: 30px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .name {
+        flex: 1;
+        min-width: 0;
+        color: #6b7c8c;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* A full-width, unmissable loading stage: the map churns while the lane
+         solver runs, so the status sits over it instead of hiding in a
+         corner. The lanes keep flowing even when the main thread stalls
+         between frames. */
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        pointer-events: none;
+        background: radial-gradient(
+          120% 80% at 50% 45%,
+          rgba(10, 22, 32, 0.32),
+          rgba(10, 22, 32, 0.08) 60%,
+          transparent 85%
+        );
+      }
+      #loading[hidden] {
+        display: none;
+      }
+      .loading-card {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: min(340px, 100%);
+        padding: 20px 22px 18px;
+        border-radius: 18px;
+        background: rgba(13, 24, 33, 0.92);
+        color: #fff;
+        box-shadow:
+          0 22px 60px rgba(4, 14, 22, 0.42),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+      }
+      .loading-lanes {
+        height: 104px;
+        margin: -4px -6px 2px;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+      .loading-lanes svg {
+        width: 100%;
+        height: 100%;
+      }
+      .loading-lane {
+        fill: none;
+        stroke-width: 5.5;
+        stroke-linecap: round;
+      }
+      .loading-lane-base {
+        opacity: 0.22;
+      }
+      .loading-lane-flow {
+        stroke-dasharray: 16 84;
+        animation: lane-flow 2.2s linear infinite;
+      }
+      .loading-lane-base,
+      .loading-lane-flow {
+        mix-blend-mode: screen;
+      }
+      .loading-lane-flow use:nth-of-type(2) {
+        animation-delay: -0.55s;
+      }
+      .loading-lane-flow use:nth-of-type(3) {
+        animation-delay: -1.1s;
+      }
+      .loading-lane-flow use:nth-of-type(4) {
+        animation-delay: -1.65s;
+      }
+      @keyframes lane-flow {
+        from {
+          stroke-dashoffset: 100;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      .loading-stop {
+        fill: #fff;
+        stroke: #0b1520;
+        stroke-width: 2;
+      }
+      .loading-stop-ring {
+        fill: none;
+        stroke: #8fe7d5;
+        stroke-width: 1.4;
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: stop-pulse 1.9s ease-out infinite;
+      }
+      @keyframes stop-pulse {
+        0% {
+          transform: scale(0.55);
+          opacity: 0.95;
+        }
+        70%,
+        100% {
+          transform: scale(1.9);
+          opacity: 0;
+        }
+      }
+      .loading-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+      .loading-title {
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+      }
+      .loading-status {
+        color: rgba(255, 255, 255, 0.68);
+        font-size: 12px;
+        line-height: 1.35;
+      }
+      .loading-bar {
+        height: 3px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .loading-bar i {
+        display: block;
+        width: 42%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #6fc3ff,
+          #a79bff,
+          transparent
+        );
+        animation: loading-sweep 1.4s ease-in-out infinite;
+      }
+      @keyframes loading-sweep {
+        from {
+          transform: translateX(-110%);
+        }
+        to {
+          transform: translateX(370%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .loading-lane-flow {
+          display: none;
+        }
+        .loading-stop-ring {
+          animation: none;
+          opacity: 0.6;
+        }
+        .loading-bar i {
+          animation-duration: 3.2s;
+        }
+      }
+      /* Names the lane under the cursor, at the cursor. */
+      #lane-tooltip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        max-width: 260px;
+        padding: 5px 9px;
+        border-radius: 7px;
+        background: rgba(20, 32, 44, 0.94);
+        color: #fff;
+        box-shadow: 0 3px 12px rgba(16, 36, 51, 0.3);
+        font-size: 12px;
+        line-height: 1.25;
+        white-space: nowrap;
+        pointer-events: none;
+        will-change: transform;
+      }
+      #lane-tooltip[hidden] {
+        display: none;
+      }
+      #lane-tooltip .tooltip-swatch {
+        flex: none;
+        width: 14px;
+        height: 6px;
+        border-radius: 3px;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+      }
+      #lane-tooltip .tooltip-number {
+        flex: none;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      #lane-tooltip .tooltip-name {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: rgba(255, 255, 255, 0.78);
+      }
+      /* The stop tooltip leads with the circle itself, white on black like
+         the stop under the cursor. */
+      #lane-tooltip .tooltip-stop {
+        flex: none;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 1.5px #000;
+      }
+      #lane-tooltip .tooltip-stop-name {
+        color: #fff;
+        font-weight: 600;
+      }
+      .maplibregl-ctrl-group {
+        border-radius: 8px;
+      }
+      @media (max-width: 640px) {
+        #panel {
+          top: 8px;
+          left: 8px;
+          right: 8px;
+          width: auto;
+          max-height: 46vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <aside id="panel" class="mode-stops" aria-label="Bus stops and services">
+      <header id="panel-header">
+        <button
+          id="collapse"
+          type="button"
+          aria-expanded="true"
+          aria-controls="panel-body"
+          title="Collapse panel"
+        >
+          ▾
+        </button>
+        <h1>Bus lanes</h1>
+        <span id="count" title="0 of 605 services shown">0/0</span>
+        <button id="show-all" type="button">Show all</button>
+        <button id="hide-all" type="button">Hide all</button>
+      </header>
+      <div id="panel-body">
+        <div id="tabs" role="tablist" aria-label="Show stops or services">
+          <button
+            id="tab-stops"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="stops"
+          >
+            Stops
+          </button>
+          <button
+            id="tab-services"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="services"
+            tabindex="-1"
+          >
+            Services
+          </button>
+        </div>
+        <ul
+          id="stops"
+          role="tabpanel"
+          aria-labelledby="tab-stops"
+          tabindex="0"
+        ></ul>
+        <ul
+          id="services"
+          role="tabpanel"
+          aria-labelledby="tab-services"
+          tabindex="0"
+          hidden
+        ></ul>
+        <div id="panel-footer">
+          <label for="blend">Overlap</label>
+          <select id="blend" title="How overlapping lanes mix">
+            <option value="normal" selected>Normal</option>
+            <option value="lighten">Lighten</option>
+            <option value="darken">Darken</option>
+            <option value="multiply">Multiply</option>
+            <option value="screen">Screen</option>
+            <option value="plus-lighter">Plus</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+    <div id="loading" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-lanes" aria-hidden="true">
+          <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+            <defs>
+              <path
+                id="loading-lane-a"
+                pathLength="100"
+                d="M-12 96 C 44 94, 70 78, 110 66 S 188 46, 228 30 S 292 10, 314 0"
+              />
+              <path
+                id="loading-lane-b"
+                pathLength="100"
+                d="M-12 104 C 46 102, 78 84, 118 72 S 196 52, 234 38 S 294 18, 314 8"
+              />
+              <path
+                id="loading-lane-c"
+                pathLength="100"
+                d="M-12 88 C 40 88, 66 70, 106 58 S 184 38, 224 22 S 290 2, 314 -8"
+              />
+              <path
+                id="loading-lane-d"
+                pathLength="100"
+                d="M46 118 C 58 96, 96 82, 140 70 S 214 52, 252 40 S 304 24, 322 16"
+              />
+            </defs>
+            <g class="loading-lane loading-lane-base">
+              <use href="#loading-lane-a" stroke="#4d96ff" />
+              <use href="#loading-lane-b" stroke="#2ec4b6" />
+              <use href="#loading-lane-c" stroke="#ff7ab6" />
+              <use href="#loading-lane-d" stroke="#f4a261" />
+            </g>
+            <g class="loading-lane loading-lane-flow">
+              <use href="#loading-lane-a" stroke="#4d96ff" />
+              <use href="#loading-lane-b" stroke="#2ec4b6" />
+              <use href="#loading-lane-c" stroke="#ff7ab6" />
+              <use href="#loading-lane-d" stroke="#f4a261" />
+            </g>
+            <circle class="loading-stop-ring" cx="150" cy="62" r="9" />
+            <circle class="loading-stop" cx="150" cy="62" r="5.4" />
+          </svg>
+        </div>
+        <div class="loading-copy">
+          <span class="loading-title">Loading bus services</span>
+          <span class="loading-status">Loading stops, services and lanes…</span>
+        </div>
+        <div class="loading-bar" aria-hidden="true"><i></i></div>
+      </div>
+    </div>
+    <div id="lane-tooltip" hidden></div>
+    <script src="lanes.js" type="module"></script>
+  </body>
+</html>
